@@ -1,4 +1,4 @@
-# CRA and AI Act Security Tracker (working title)
+# CRA Compliance Tracker
 
 A web dashboard to assess cybersecurity compliance status for software vendors who build complex decion-making AI systems for use by EU markets. It tracks the vendor's work on the security requirements of the EU Cyber Resilience Act (CRA), records how the vendor handles AI-specific risks, and counts down the CRA Art. 14 reporting deadlines for exploited vulnerabilities and severe incidents.
 

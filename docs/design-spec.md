@@ -1134,3 +1134,395 @@ None of these change a PRD goal.
 - **OQ-D13.** Delivery-model field in product setup.
 - **OQ-D14.** Review-by dates (no default proposed) and keeping "last reviewed" alongside "last tested".
 - **Reassign responder** by any vendor admin (8.3a). *Proposed: yes.*
+
+## 22. Demo page reshape (2026-12-15): CRA-only demo with a set-up form
+
+Added 2026-12-15 as a scoped reshape of the static demo page. It does **not** change anything in sections 0–21.
+
+## 22.0 Revision history
+
+| Date | Draft | Change | Status |
+|---|---|---|---|
+| 2026-12-15 | 1 | First draft. CPO request after testing: "simplify the interface, remove the EU AI Act requirement, and make it very clear what to upload through a simple set-up form." | Approved by CPO 2026-12-15, with the Designer's recommendations for DD1–DD13 |
+
+**Scope.** Only the static demo at `site/demos/cra-compliance/` (`index.html`, `data.js`), its landing card in `site/index.html`, and the one-line demo descriptions in `site/README.md` and the root `README.md`. The Django tracker is out of scope. The product still covers AI Act Art. 15 and the AI-risk register. This reshape changes only what the demo shows.
+
+**Fixed constraints carried in:**
+- "Upload" means **guidance only**. Evidence is links only (C5). No file inputs, and no fetching or checking of links.
+- Everything stays in the browser. No network calls, no `localStorage`/`sessionStorage`, no cookies.
+- Drills only (pilot cut). The demo never suggests that it can log a real event.
+- The CI-enforced banner stays exactly: `Demo with sample data, not legal advice.`
+- Copy rules in 15.2 (banned words), citation format in 15.3, tone in 15.4, and the "not a determination of compliance" limits all apply.
+
+---
+
+## 22.1 New step flow (6 steps → 5)
+
+| # | `data-title` | Heading (h2) | Purpose |
+|---|---|---|---|
+| 1 | Before you start | What this demo does | The CRA problem in three sentences, plus a "Have this ready" list that spells out every input. |
+| 2 | Set up | Set up your product | The single set-up form: product, evidence links and drill, in three numbered parts. |
+| 3 | Requirements | Requirement status for {product} {version} | Statuses built from the links the user entered. |
+| 4 | Deadlines | Your reporting deadlines (drill) | Art. 14 clocks built from the drill times. Same rules as today. |
+| 5 | What it means | What this means for you | A summary of what was entered, next steps, limits and the AI Act disclosure. |
+
+**What changes compared with today:**
+- The **AI-risk register step (old step 3) is removed** (22.2.3).
+- The **"Start a drill" step (old step 4) becomes Part C of the set-up form**, so every input lives in one place.
+- The fixed Northwind walkthrough becomes an optional **"Fill in sample values"** button. Users either enter their own product or click through with sample data.
+- The flow stays within the template's 5–7 step rule.
+
+### Step 1: Before you start
+
+```
+What this demo does
+
+If you sell software in the EU, the Cyber Resilience Act (CRA) sets security
+requirements for your product (CRA Annex I) and hard reporting clocks (CRA Art. 14):
+an early warning within 24 hours and a notification within 72 hours of becoming
+aware of an actively exploited vulnerability or a severe incident.
+
+In this demo you set up one product, add links to evidence you already have, and
+run a reporting drill to see your deadlines.
+
+┌ Have this ready (about 3 minutes) ──────────────────────────────────────────┐
+│ 1. Your product's name and the version you want to track.                   │
+│ 2. Who watches the reporting clock: a name or a role.                       │
+│ 3. Optional: up to 4 web links to evidence you already have, such as a      │
+│    hardening guide, a security-update policy, access-control docs or an     │
+│    SBOM. Links only. You don't upload any files.                            │
+│ 4. A time to pretend you became aware of an incident. We pre-fill one.      │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+Nothing you enter leaves your browser. Made-up values work just as well.
+```
+
+This uses a `.callout` (not `.warn`) with an `<ol>`.
+
+### Step 2: Set up your product (the form)
+
+The intro text above the form:
+
+> All fields are required unless marked optional. Nothing you enter leaves your browser, and everything is cleared when you reload or close the page.
+>
+> [Fill in sample values]  ← secondary button (`.btn`)
+
+The form has three `<fieldset>`s, each with a numbered `<legend>`. Field details are in 22.1.1.
+
+```
+Part A · Your product
+  Company name (optional)        [                         ]
+  Product name                   [                         ]
+  Version                        [          ]
+  Who watches the reporting clock [                         ]
+
+Part B · Links to your evidence (all optional)
+  CRA Annex I, Part I(2)(b) · Secure-by-default configuration   [https://           ]
+  CRA Annex I, Part I(2)(c) · Security updates                  [https://           ]
+  CRA Annex I, Part I(2)(d) · Protection from unauthorised access[https://           ]
+  CRA Annex I, Part II(1)   · Components and SBOM               [https://           ]
+
+Part C · Reporting drill
+  Event type      (•) Actively exploited vulnerability  ( ) Severe incident
+  When did you become aware? (UTC)          [2026-12-15T09:12]  = 10:12 CET your time
+  Fix or mitigation available (UTC) (optional) [                ]
+```
+
+**Requirement set in Part B.** These are four of the five CRA rows the demo has today. **Cut:** Part I(2)(f) "Integrity of data and programs", to keep the form short (DD8). The AI Act Art. 15(5) row is removed (22.2).
+
+**"Fill in sample values"** fills every field with the `sample` object in `data.js`:
+- Northwind Scoring (fictional), ScoreKit, 3.2, "Security lead";
+- links for 3 of the 4 requirements, so step 3 shows both statuses;
+- awareness time 3 hours ago (rounded to the minute), vulnerability type, no fix time.
+
+It overwrites what is in the form without asking (the form is short and nothing is saved). A polite live region then announces: "Sample values filled in. You can change any of them."
+
+### 22.1.1 Field specification
+
+Rules for every text field:
+- Trim leading and trailing spaces before validating and displaying.
+- Validate only when the user presses Next. Don't validate as they type.
+- Keep what the user typed after an error (3.3.7).
+- Inline error text sits between the label and help text and the input. It starts with a visually hidden "Error:" (22.4).
+
+| # | Field (id) | Label (exact) | Help text (exact) | Example (shown as `placeholder`? **No**, shown in help) | Required | Validation → error copy |
+|---|---|---|---|---|---|---|
+| A1 | `company` | Company name (optional) | Shown on your results as "Status reflects information entered by [company]". Example: Northwind Scoring. | Northwind Scoring | No | Max 80 chars → "Company name must be 80 characters or fewer." Empty → results use "you". |
+| A2 | `product` | Product name | The software product you sell to customers in the EU. Example: ScoreKit. | ScoreKit | Yes | Empty → "Enter your product name." Max 80 → "Product name must be 80 characters or fewer." |
+| A3 | `version` | Version | Status is recorded per version, so enter the one your customers run. Example: 3.2. | 3.2 | Yes | Empty → "Enter the product version, for example 3.2." Max 20 → "Version must be 20 characters or fewer." |
+| A4 | `responder` | Who watches the reporting clock | The person who responds to incidents and files reports. A name or a role is fine. In the product this is the incident responder, and setup needs at least one. Example: Security lead. | Security lead | Yes | Empty → "Enter who watches the reporting clock. A name or a role is fine." Max 80 → "This must be 80 characters or fewer." |
+| B1 | `ev-defaults` | Link to evidence for CRA Annex I, Part I(2)(b): secure-by-default configuration (optional) | For example, your hardening guide or a document describing default settings. Paste a web address only. We don't open or check it. Example: https://docs.example.com/scorekit/secure-defaults | as help | No | See "link rule" below. |
+| B2 | `ev-updates` | Link to evidence for CRA Annex I, Part I(2)(c): security updates (optional) | For example, your security-update policy or release notes that list security fixes. Example: https://example.com/scorekit/security-updates | as help | No | Link rule |
+| B3 | `ev-access` | Link to evidence for CRA Annex I, Part I(2)(d): protection from unauthorised access (optional) | For example, your authentication and access-control documentation. Example: https://docs.example.com/scorekit/access-control | as help | No | Link rule |
+| B4 | `ev-sbom` | Link to evidence for CRA Annex I, Part II(1): components and SBOM (optional) | For example, your software bill of materials (SBOM) in CycloneDX or SPDX format, or the page where you publish it. Example: https://example.com/scorekit-3.2-sbom.json | as help | No | Link rule |
+| C1 | `etype` (radio) | Legend: "Event type" · "Actively exploited vulnerability" (sub: "CRA Art. 14(1). Final report: 14 days after a fix or mitigation is available") · "Severe incident" (sub: "CRA Art. 14(3). Final report: one month after the notification is filed") | – | – | Yes (vulnerability pre-selected) | Can't be empty. |
+| C2 | `aware` | When did you become aware? (UTC) | Pretend time for this drill. Every deadline is counted from it. We pre-filled 3 hours ago so you can see live countdowns. Echo line below, updated on input: "That is {local time} in your time zone ({tz})." | pre-filled | Yes | Empty or invalid → "Enter the awareness time to start the drill." Future (beyond 1 minute) → "The awareness time can't be in the future." More than 24h ago → **allowed**, with an inline note (not an error): "The early warning deadline for this time has already passed. The drill will show it as overdue." (same as 8.3) |
+| C3 | `start2` | Vulnerability: "Fix or mitigation available (UTC) (optional)". Incident: "Notification filed (UTC) (optional)". | Vulnerability: "Leave empty if there isn't one yet. The final-report clock starts only once this is recorded." Incident: "Leave empty if you haven't filed it yet. The final-report clock starts only once this is recorded." | – | No | Future → "Enter only a time that has already happened." Incident and earlier than C2 → "The notification can't be filed before the awareness time." Vulnerability and earlier than C2 → allowed, with today's warning on step 4 (C7). Changing C1 clears C3 (today's behaviour). |
+
+**Link rule (B1–B4):**
+- Empty is fine.
+- If the field isn't empty, it must parse with `new URL()`, use the `https:` or `http:` scheme, contain no spaces, and be at most 500 characters.
+- Error copy: "Enter a full web address starting with https://, or leave this field empty."
+- Use `type="url"`, `inputmode="url"`, `autocomplete="off"`, `spellcheck="false"`.
+
+**What we deliberately don't ask for** (each is in the product, but cut here for simplicity):
+- review-by date;
+- evidence title and type;
+- not-applicable rationale;
+- delivery model (OQ-D13);
+- affected deployments;
+- event title;
+- time-zone selection (the demo uses UTC input with a local echo).
+
+Step 5 says the product asks for these (22.3).
+
+### Step 3: Requirement status
+
+```
+Requirement status for ScoreKit 3.2
+Northwind Scoring (fictional) · Responder: Security lead
+
+Evidence links entered for 3 of 4 requirements shown here.
+Breakdown: 3 evidence attached · 1 not started.
+This is a count of what you entered. It is not a score.
+
+Requirement                               Status                Evidence you linked
+CRA Annex I, Part I(2)(b)                 ◆ evidence attached   docs.example.com/scorekit/secure-defaults
+Secure-by-default configuration
+...
+CRA Annex I, Part II(1)                   ○ not started         –
+Components and SBOM
+
+The product also has "in progress", "not applicable (with rationale)" and
+"evidence stale" (set automatically when a review-by date passes). This demo
+shows only the two states your links produce.
+
+Status reflects information entered by Northwind Scoring (fictional). It is not a
+determination of compliance.
+```
+
+- **Status rule:** link entered → `◆ evidence attached`; empty → `○ not started`.
+- **Status chips** use the **neutral** tag (no `ok`/`warn`/`bad` class). The shape icon goes before the text, and the icon is `aria-hidden`, so the text carries the meaning (10.2). Today's demo colours "evidence attached" green and "evidence stale" red. That contradicts 10.2 and is fixed in this reshape.
+- **Evidence column:** the link is shown as **plain text, not a clickable link**. Drop the `https://` and wrap long strings with `overflow-wrap: anywhere`. Reasons: we promise we don't open or check links, and it avoids rendering a user-supplied `href`. Always HTML-escape it.
+- **0 links entered:** the summary reads "No evidence links entered. All 4 requirements show as not started." No reassurance copy.
+- **4 of 4:** the same sentence pattern, with no celebratory copy, plus the line "4 of 4 means a link was entered for each. It doesn't mean the evidence was reviewed."
+- **NFR-8 line:** use `{company}` if one was given; otherwise "Status reflects information you entered. It is not a determination of compliance."
+
+### Step 4: Your reporting deadlines (drill)
+
+This keeps today's deadline logic unchanged, including the D10 month-end clamp marked "pending legal confirmation". The changes:
+- **Summary line:** `[DRILL] Actively exploited vulnerability in {product} {version}, aware since {UTC} UTC. Responder: {responder}.`
+- **Countdown colours** follow 10.3:
+  - early warning open: amber (`warn`);
+  - notification or final report open: amber;
+  - overdue: red (`bad`);
+  - not started: neutral.
+  - **No green.** Today's `ok` class on "Due in…" is removed.
+- Add the copy from 11.1 under the notification clock: "Calendar hours. Weekends and holidays are not excluded."
+- Keep the footnote about the browser time zone.
+- Keep the fix-before-awareness warning (C7).
+
+### Step 5: What this means for you
+
+This has three stats, three bullets, the limits callout and the disclosure.
+
+**Stats:**
+- `{n}/4`: requirements with an evidence link;
+- `{next deadline name}`: due `{countdown}`, or "All passed";
+- `{responder}`: watches the clock.
+
+**Bullets:**
+1. **Reporting:** "In a real event, {responder} would file the {next deadline} yourself through the CRA single reporting platform by {UTC} UTC, then record the filing time in the tracker. The tracker doesn't file or notify anyone."
+2. **Requirements:** "{open} of 4 requirements have no evidence link yet. In the product you also set a review-by date for each piece of evidence, and the status changes to 'evidence stale' automatically when it passes."
+3. **What the product adds:**
+   - status per product version;
+   - "not applicable" with a written reason;
+   - the full CRA Annex I list;
+   - an audit trail that can't be edited;
+   - a read-only view for your customers, planned after the pilot's security gate.
+
+**Disclosure callout** (plain `.callout`, before the limits). The text is in 22.5.
+
+**Limits callout:** keep all five items from today, word for word, and add one:
+- "The CRA covers products with digital elements made available on the EU market. A product delivered only as a hosted service may be out of scope. Check scope with legal counsel."
+
+**README link:** see 22.2.
+
+---
+
+## 22.2 How the AI Act is removed: every string that changes
+
+### 22.2.1 `site/demos/cra-compliance/index.html`
+
+| Where | Current | New |
+|---|---|---|
+| `<title>` | CRA and AI Act Security Tracker – demo | CRA Security Tracker – demo |
+| `<meta name="description">` | A six-step walkthrough of the CRA and AI Act Security Tracker with a fictional vendor and sample data. | A five-step walkthrough of the CRA Security Tracker: set up a product, add links to your evidence and run a CRA Art. 14 reporting drill. Runs in your browser. |
+| `<h1>` | CRA and AI Act Security Tracker | CRA Security Tracker |
+| Header intro `<p class="muted">` | For vendors whose AI systems assess the creditworthiness of individuals in the EU. This walkthrough uses a fictional vendor; nothing you enter leaves your browser. | For vendors of credit-scoring software sold in the EU. Set up your product, or use sample values, and see your CRA requirement status and reporting deadlines. Nothing you enter leaves your browser. (DD4) |
+| New, directly under the header intro | – | Disclosure line, 22.5 (DD3) |
+| Step 1 para 1 | A company that sells AI credit-scoring software into the EU has two sets of security rules … Annex I of the CRA … and … Article 15 of the AI Act. | Replaced by the step 1 copy in 22.1. |
+| Step 1 para 3 | "…which requirements have evidence, which AI risks are handled, or when the next report is due." | Removed. Step 1 is rewritten. |
+| Step 1 callout | "In the next steps you'll see the tracker's view of a fictional vendor, Northwind Scoring, then run a reporting drill yourself." | Replaced by the "Have this ready" callout. |
+| Old step 3 (whole `<section data-title="AI-risk register">`, `#risk-list`, `STAGE` map and render code) | – | **Deleted.** |
+| Old step 4 section | Separate step "Start a drill" | Becomes Part C of the step 2 form. Heading text is removed. |
+| Old step 6 stat | "{n} AI risk(s) not yet assessed" | "{responder}: watches the clock" |
+| Old step 6 bullet | "AI risks: each unassessed risk is a gap you can see and assign to an owner, rather than a hidden score." | Removed. Replaced by "What the product adds" (22.1, step 5). |
+| Step 6 README sentence | Want the detail? See the README on GitHub. | The full product, including AI Act Art. 15 and the AI-risk register, is described in the README on GitHub. ("README on GitHub" stays as the link text.) |
+| Footer | Source code: … Fictional vendor and sample data only; not legal advice. | Source code: sneha-beepbeep/CRA-compliance. Sample values or what you enter, kept in your browser only. Not legal advice. |
+| Banner | Demo with sample data, not legal advice. | **Unchanged** (the CI checks for it). |
+
+### 22.2.2 `site/demos/cra-compliance/data.js`
+
+| Current | New |
+|---|---|
+| Header comment "…for the CRA tracker demo…" | Keep. Add: "AI Act content removed from the demo on 2026-12-15; the product still covers it." |
+| `vendor`, `product`, `version` (top level) | Move into `sample: { company, product, version, responder, links: { defaults, updates, access, sbom }, awareHoursAgo: 3, etype: 'vuln' }`. |
+| `requirements[]` with `status`, `review_by`, `evidence`, `rationale` | `requirements[]` with `{ id, citation, note, linkHelp, example }` for the 4 rows in 22.1.1. The `status`, `review_by`, `evidence` and `rationale` fields are removed, because status is now derived from the user's input. |
+| Row `AI Act Art. 15(5)` "Resilience against AI-specific attacks" | **Removed.** |
+| Row `CRA Annex I, Part I(2)(f)` | Removed (DD8). |
+| `risks[]` (four AI risks, including links to AI Act Art. 15(1)/(5)) | **Removed.** |
+| `today: '2026-11-10'` | Removed. It existed only for staleness, which the demo no longer shows. |
+
+After the change, `data.js` and `index.html` should contain no "AI Act" or "Art. 15" string except in the disclosure (22.5) and the README sentence. A `grep -n "AI Act" site/demos/cra-compliance/` makes a quick check for `/test`.
+
+### 22.2.3 AI-risk register: drop or reframe?
+
+**Recommendation: drop it (DD2).** Reframing it "under CRA only" would misrepresent both the law and the product:
+- the register is the product's AI-specific feature (R-2, seeded from NIST AI 100-2 / MITRE ATLAS), and its links point to AI Act Art. 15;
+- the CRA's own risk assessment (CRA Art. 13) is a different obligation, and the product does not model it as a register.
+
+Relabelling would invent a CRA feature that doesn't exist. The register is named in the disclosure instead.
+
+### 22.2.4 `site/index.html` (landing card)
+
+| Where | Current | New |
+|---|---|---|
+| Card `<h2>` | CRA and AI Act Security Tracker | CRA Security Tracker |
+| Tags | `EU CRA` · `AI Act Art. 15` · `Pilot` | `EU CRA` · `CRA Art. 14` · `Pilot` |
+| Description | For vendors of AI credit-scoring software: track security requirements, keep an AI-risk register and rehearse CRA Art. 14 reporting deadlines. | For vendors of credit-scoring software: set up a product, see CRA requirement status from links to your evidence, and rehearse CRA Art. 14 reporting deadlines. |
+| Links | Open demo → · Source on GitHub | Unchanged. |
+
+### 22.2.5 READMEs (demo descriptions only)
+
+| File | Current | New |
+|---|---|---|
+| `site/README.md` line 14 | `demos/cra-compliance/       CRA and AI Act Security Tracker walkthrough` | `demos/cra-compliance/       CRA Security Tracker walkthrough (CRA-only demo)` |
+| Root `README.md` line 5 | "…A six-step walkthrough with a fictional vendor and sample data. Not legal advice." | "…A five-step walkthrough of the CRA part of the product: set up a product and run a reporting drill, with sample values or your own. Not legal advice." |
+
+The rest of the root `README.md` correctly describes the product, which still covers the AI Act, and **is not changed**. Unrelated issue I noticed: line 3 has the typo "decion-making".
+
+---
+
+## 22.3 What the form feeds into
+
+| Input | Used in |
+|---|---|
+| A1 company | Step 3 subheading; the NFR-8 line on steps 3 and 5. |
+| A2 product, A3 version | Step 3 heading; step 4 drill summary; step 5 reporting bullet. |
+| A4 responder | Step 3 subheading; step 4 summary; step 5 stat and reporting bullet. |
+| B1–B4 links | Step 3 statuses, count and evidence column; step 5 "{n}/4" stat and requirements bullet. |
+| C1 type, C2 awareness, C3 second time | Step 4 clocks and warnings; step 5 next-deadline stat and bullet. |
+
+Going Back to step 2 keeps every value. "Start over" on step 5 returns to step 1 and **keeps** the values, so users can tweak and re-run. Only a reload clears them. Deep links past step 2 with an empty form land on step 2 (the existing stepper guard behaviour).
+
+---
+
+## 22.4 Accessibility (WCAG 2.2 AA) and mobile
+
+**Labels and grouping**
+- Every input has a visible `<label for>`. "(optional)" appears in the label text, not as a symbol.
+- Each part is a `<fieldset>` with a `<legend>` ("Part A · Your product").
+- The radios stay a native group with a legend.
+- Help text and the awareness echo are linked through `aria-describedby`.
+
+**Error summary (on Next with errors)**
+- Render a box at the top of the step 2 form with `tabindex="-1"`, `class="callout warn"` and a heading:
+  - "There is 1 problem with your answers", or "There are {n} problems with your answers";
+  - then a list of links, one per error, in form order, each with the same text as the inline error.
+- **Move focus to the summary.** Each link moves focus to its field. Use JS `focus()`, because hash jumps don't reliably focus `datetime-local`.
+- Each invalid field gets:
+  - `aria-invalid="true"`;
+  - an inline error `<p id="{field}-error">` with a visually hidden "Error: " prefix, added to its `aria-describedby`;
+  - a 2px left border in `--bad`.
+
+  The error is shown by text, and colour isn't the only signal.
+- The stepper's own `role="alert"` hint shows "Fix the problems listed at the top of the form." Because focus lands on the summary, the summary itself must **not** have `role="alert"`, or screen readers announce it twice.
+- On the next successful Next, clear the summary and all inline errors.
+- The ">24h ago" note is advisory. It is not in the summary and does not block.
+
+**Focus and keyboard**
+- Step changes focus the `h2` (existing).
+- Tab order follows the visual order. "Fill in sample values" is a real `<button type="button">`.
+- There are no custom widgets. Radios use arrow keys.
+- The sample-fill announcement goes in a separate `aria-live="polite"` region.
+
+**Countdowns**
+- Keep the 30-second redraw.
+- Give each countdown an accessible name, e.g. "Early warning due in 5 hours 12 minutes, at 12:05 UTC" (10.4). Don't announce every redraw.
+
+**Mobile (320 px reflow)**
+- Single column. Inputs are `width: 100%` with min height 44px (existing `.field` styles).
+- Long labels wrap. The citation sits on its own line above the description in B-labels (`<span class="cite">` + `<br>`).
+- The step 3 table becomes cards (existing media query). Evidence text uses `overflow-wrap: anywhere`.
+- The error summary sits at the top of the step. After focus moves there, it is scrolled into view.
+- The form is about 10 fields. On a phone, the part legends act as signposts.
+- The stepper's Next button stays at the bottom. No sticky elements are added.
+
+---
+
+## 22.5 Faithfulness risks and the disclosure
+
+| # | Risk | Mitigation in this spec |
+|---|---|---|
+| F1 | **The pitch to credit-scoring vendors is CRA plus AI Act.** Their systems are high-risk under AI Act Annex III 5(b). A CRA-only demo could read as "the product ignores the AI Act" or "CRA alone covers you". The 15 Nov pilot uses the Art. 15 set and the AI-risk register. | Disclosure line under the header and on step 5; README sentence (22.2.1). |
+| F2 | Implying that CRA evidence also satisfies AI Act Art. 15 (the CRA Art. 12 presumption). | The demo doesn't mention Art. 12 or Art. 15 apart from the disclosure. The product's rule of not applying the presumption for the user is unchanged. |
+| F3 | "Evidence attached" from a pasted link may read as verified or compliant. | Neutral chips, "We don't open or check it", the 4-of-4 caveat, and the NFR-8 line on steps 3 and 5. |
+| F4 | Only 2 of the 5 statuses are shown, with no review-by date. | A legend sentence on step 3, and the step 5 bullet explaining stale and review-by. |
+| F5 | Generic "software sold in the EU" wording may attract hosted-only (SaaS) vendors the CRA may not cover. | The new limits bullet on CRA scope. |
+| F6 | The demo's green and red statuses contradict design 10.2/10.3. | Fixed in this reshape (neutral chips, no green countdowns). |
+| F7 | Users paste real, confidential links or names during screen-shared sales calls. | "Made-up values work just as well" on step 1, and the "Fill in sample values" button. |
+| F8 | The short requirement titles are demo-written, pending legal review. | Keep the existing limit item. |
+
+**Disclosure (one line, exact text):**
+
+> This demo shows the CRA part of the product only. The product also tracks AI Act Art. 15 requirements and keeps an AI-risk register for high-risk AI systems.
+
+Placement:
+- in a `<p>` directly under the header intro;
+- repeated as the first line of the step 5 disclosure callout.
+
+It doesn't name Annex III 5(b) or credit scoring, so it stays true if the beachhead widens (R-X1).
+
+All existing limits stay, word for word: not a certification or determination of compliance; doesn't file or notify; deadlines only as right as the awareness time; month-end rule pending legal confirmation; demo-written descriptions.
+
+---
+
+## 22.6 Open questions for the CPO
+
+| # | Question | Recommendation |
+|---|---|---|
+| DD1 | Demo name: "CRA Security Tracker", or keep the product's working title "CRA and AI Act Security Tracker"? | **"CRA Security Tracker"**, with the disclosure. Keeping "AI Act" in the title of a page with no AI Act content would confuse more than it helps. |
+| DD2 | The AI-risk register: drop it, or reframe it under the CRA? | **Drop it** (22.2.3). A CRA reframe would describe a feature the product doesn't have. |
+| DD3 | Add the one-line disclosure (22.5)? | **Yes**, under the header and on step 5. Without it, F1 is a real risk in front of credit-scoring vendors and the pilot vendor. |
+| DD4 | Audience line: keep "credit-scoring software", or go generic ("software vendors selling in the EU")? | **Keep credit-scoring.** It is the beachhead and the pilot. The disclosure covers the AI Act gap. Go generic only if the demo is meant to attract buyers outside credit scoring. |
+| DD5 | "Owner" in your request: I read it as a single **incident responder** ("Who watches the reporting clock"), not an owner per requirement. Correct? | **Single responder.** Requirements have no owner field in the product (only AI risks do), so per-requirement owners would be unfaithful. |
+| DD6 | One set-up step with three parts, or split it (product and evidence, then drill)? | **One step.** It matches "a simple set-up form" and puts every input in one place. It is about 10 fields, which is long on a phone but signposted by the part legends. |
+| DD7 | Add the "Fill in sample values" button? | **Yes.** It keeps the zero-effort click-through for sales calls and avoids real data being typed in front of others. |
+| DD8 | Four requirements (cut Part I(2)(f) integrity) or keep all five CRA rows? | **Four.** It is one fewer field, and the four chosen map to evidence most vendors can link at once. |
+| DD9 | Statuses limited to "evidence attached" and "not started"; review-by, N/A and stale explained in text only? | **Yes.** Each extra status needs extra fields (date, reason), which works against "simple". |
+| DD10 | Show evidence links as plain text, not clickable? | **Plain text.** It matches "we don't open or check it" and avoids rendering user-supplied URLs as links. |
+| DD11 | Fix the demo's green and red status colours to the 10.2/10.3 neutral rules in the same build? | **Yes.** The current demo contradicts the approved spec, and this reshape touches the same code. |
+| DD12 | No browser storage: values are lost on reload. | **Yes.** This is the simplest honest reading of "nothing you enter leaves your browser". Persisting would need its own copy and a "clear" control. |
+| DD13 | Update the root `README.md` demo line and `site/README.md` (22.2.5) in the same build? | **Yes.** Otherwise the README promises a six-step demo with an AI-risk register. |
+
+---
+
+## 22.7 Simplifications and cuts in this reshape
+
+These cuts apply to the demo only. The product keeps every one of these features.
+- AI-risk register step, AI Act Art. 15(5) row, AI risk stat and bullet.
+- Statuses "in progress", "not applicable (with rationale)" and "evidence stale"; the review-by date; the fixed "today" date.
+- CRA Annex I, Part I(2)(f).
+- The fixed Northwind walkthrough, now optional sample values.
+- Delivery model, deployments, event title, time-zone picker (UTC input with a local echo instead).

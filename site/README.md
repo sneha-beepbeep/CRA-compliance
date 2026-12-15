@@ -11,7 +11,7 @@ site/
   assets/css/site.css         shared styles (light/dark, phone-first)
   assets/js/stepper.js        reusable Next/Back stepper
   demos/_template/            copy this to start a new demo
-  demos/cra-compliance/       CRA and AI Act Security Tracker walkthrough
+  demos/cra-compliance/       CRA Security Tracker walkthrough (CRA-only demo)
 ```
 
 ## Add a demo

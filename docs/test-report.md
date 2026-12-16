@@ -545,3 +545,192 @@ Pass = verified, by the suite and/or my checks. Partial = works, with a defect o
 2. **Decide whether QA-04 and QA-02 must be fixed before 15 Nov** or can slip to pilot week 1.
 3. **Confirm the per-user time-zone setup step** (observation in section 5) is intended.
 4. **Plan for possible slippage on taxonomy licence clearance (due 13 Nov)** and the catalog content (due 30 Oct). Both are on the critical path for P1 and P2.
+
+---
+
+# Demo page reshape: CRA demo (`/test`, 2026-12-15)
+
+Scope: branch `demo-cra-reshape` (PR #4, commits `9e1357f`, `3dbfe7d`, `eb7f6d8` on `origin/main` `7056516`). Files: `site/demos/cra-compliance/{index.html,data.js,demo.js}`, `site/index.html`, `site/README.md`, root `README.md`. Standard: design spec section 22 (with 10.2/10.3/10.4/11.1/15.2 where 22 points to them), PRD product truths, technical plan "Demo page reshape plan" with E1–E7 answers, and the CPO's post-build decisions (BD1–BD5 accepted; the >24h note is not announced; step 5 does not list the omitted product fields). The Django tracker is out of scope.
+
+## 1. Summary and recommendation
+
+**Recommendation: conditional ship (merge PR #4) — fix DQ-01 first, or accept it explicitly.**
+
+The reshape does what section 22 asks. All 57 checked deadline clocks match `tests/golden/deadlines.csv` in Chromium and WebKit (month-end clamp, leap year, DST, weekend, C7). Every form rule, error message, error-summary behaviour and output variant I tested conforms. User input is escaped everywhere, links are shown as plain text, the CSP holds with zero violations, there is no storage and nothing goes to another origin. axe finds no serious or critical issues on any step, including the error state, in light and dark mode. The shared assets, the SME demo and the template are unchanged and still work.
+
+Defects: **0 Critical, 0 High, 1 Medium, 4 Low.**
+- **DQ-01 (Medium):** in Chromium, a fix/notification time with a 5- or 6-digit year gets past validation and leaves steps 4 and 5 blank with a JS error. It needs an unusual input and Back recovers it, but it breaks a validation rule in 22.1.1 on a public page. The fix is a one-line validity check.
+- DQ-02 to DQ-05 (Low) can follow the merge.
+
+**CI on PR #4 is red, but not because of this change.** The `test` job passed all tests (664 passed and 394 passed) and then failed at `pip-audit --strict` on newly published `filelock` 4.2.4 advisories. The PR changes no dependencies, so `main` will fail the same way. `pages.yml` doesn't depend on `ci.yml`, so merging would still publish. Whether to merge with a red, unrelated CI check is the CPO's call.
+
+**Not tested:** Firefox (the browser wouldn't start on this machine, see 2), real Safari, iOS Safari, Android Chrome and screen readers. These are listed in section 5.
+
+## 2. What was tested and how
+
+- **Server:** `python3 -m http.server` serving `site/` on `127.0.0.1:8765`, stopped afterwards.
+- **Harness:** throwaway Playwright (Python, 1.64) scripts in the session scratchpad, not added to the repo (E2 = no). The browser clock was fixed with `page.clock` (2026-12-15T10:00:30Z for the functional runs, each golden row's `as_of_utc` for the deadline runs), with the browser time zone set to `Europe/Warsaw` and the locale to `en-GB`. axe-core came via `axe-playwright-python`, with WCAG 2.0/2.1/2.2 A+AA rules plus best-practice.
+- **Browsers:**
+  - **Chromium** (Chrome Headless Shell 156): full suite.
+  - **WebKit** (Playwright build 2370, which approximates Safari): full suite. The keyboard walk was Chromium only, because WebKit, like Safari by default, skips buttons when tabbing.
+  - **Firefox** (Playwright build 1555, Firefox 157): **not tested.** It installed but exits at launch with "Could not find profile folder", even launched directly with a fresh profile and the sandbox disabled. This looks like a problem with this macOS build, not with the page.
+- **Static checks:** `git diff`, the greps from 22.2.2 and plan R6, and the two `pages.yml` checks run by hand.
+- **PR status:** `gh pr checks 4` and the failed job's log, read-only. Nothing on GitHub was re-run or changed.
+
+## 3. Results by area
+
+### 3.1 Spec conformance (22.1, 22.1.1, 22.3, 22.4) — pass apart from DQ-01/DQ-02
+
+- **Steps:** 5 steps with the specified `data-title`s and h2s. Step 1's copy and the "Have this ready" callout (an `.callout` with an `<ol>`) are exact.
+- **Field copy:** all 10 labels and help texts match 22.1.1 word for word. The B-labels have the citation on its own line (BD5). Accessible names include the "(optional)" text. C3's label and help switch with the event type (BD3), and changing C1 clears C3.
+- **Validation:** runs only on Next. Trimming works: a 500-character URL with surrounding spaces is accepted.
+- **Length caps:** 80/80/20/80 accepted, 81/81/21/81 rejected, each with the exact error copy.
+- **Links:** `ftp://x`, `javascript:alert(1)`, `data:text/html,hi`, `https://exa mple.com` and a 501-character URL are rejected with the link error. `HTTPS://EXAMPLE.COM/X` and `http:example.com` are accepted; `new URL()` parses both, so that conforms.
+- **Awareness time:** 30 s in the future is allowed and 90 s is blocked ("The awareness time can't be in the future."). Empty gives "Enter the awareness time to start the drill." More than 24h ago shows the advisory note live (E4) and doesn't block.
+- **C3:** a future time is blocked ("Enter only a time that has already happened."), including 30 s ahead (strict, as the plan specifies). For an incident, a time before awareness is blocked. For a vulnerability, it's allowed, with the C7 warning on step 4.
+- **Error summary:**
+  - "There is 1 problem…" and "There are {n} problems…", in form order, link text identical to the inline errors;
+  - focus moves to the summary, which has no `role="alert"`; the stepper hint says "Fix the problems listed at the top of the form.";
+  - summary links focus their field, including `datetime-local`, without changing the URL hash;
+  - each invalid field gets `aria-invalid="true"`, `{id}-error` prepended to `aria-describedby`, a visually hidden "Error: " prefix and a 2px `--bad` left border, and the inline error sits right before the input;
+  - typed values are kept, a later attempt doesn't duplicate inline errors, and the next successful Next clears everything and restores `aria-describedby`.
+- **Sample fill:** fills every field from `data.js` (3 of 4 links; awareness is now minus 3h, rounded to the minute; vulnerability; empty C3). It clears errors and the stepper hint (BD2) and the stale >24h note. The polite live region announces the exact copy. Focus stays on the button when activated by keyboard (Chromium); in WebKit a mouse click doesn't focus buttons at all, which is platform behaviour.
+- **Step 3:**
+  - the heading, subheading (with and without a company, RD5) and summary sentences match for 0, 3 and 4 links, including the 4-of-4 caveat;
+  - the chips are neutral `.tag` only, with `aria-hidden` shape icons;
+  - evidence shows as escaped plain text with the scheme stripped, and there's no `<a>`;
+  - the NFR-8 line has both variants.
+- **Step 4:** the summary line matches the spec. Colours: amber for open, red for overdue, neutral for not started, and no `ok`/green. The 11.1 calendar-hours copy appears once, under the notification. The time-zone footnote shows the browser zone. The C7 warning appears. Each countdown has an accessible name ("Early warning due in 20 hours 59 minutes, at … UTC"), and the list isn't a live region. The 30-second redraw works on step 4 (the timer's step id was fixed to `#step-4`).
+- **Step 5:**
+  - **stats:** `n/4`, the next deadline with its countdown or "All due dates passed" (E5), and the responder;
+  - **bullets:** "yourself" dropped (E6); the requirements bullet; "What the product adds";
+  - **callouts:** the disclosure callout comes before the limits callout, and the limits list has 6 items: the original five word for word plus the CRA-scope item;
+  - the README sentence is present.
+- **State (22.3):** Back keeps values, "Start over" goes to step 1 and keeps values, and a reload clears everything (`form.reset()`, BD1; checked in Chromium and WebKit). Deep links `#step-3/4/5` on a fresh load land on step 2 with no errors shown and focus not taken.
+- **Enter in a text field** doesn't submit or reload anything.
+
+### 3.2 AI Act removal (22.2) — pass
+
+- **Demo files:** `grep "AI Act|Art. 15"` finds only:
+  - the `data.js` header comment;
+  - the disclosure under the header;
+  - the disclosure as the first line of the step 5 callout;
+  - the step 5 README sentence.
+- **Other strings:** the title, meta description, h1, header intro, footer, landing card (h2, tags `EU CRA` · `CRA Art. 14` · `Pilot`, description), the `site/README.md` line and the root README demo line all match 22.2.1/22.2.4/22.2.5 exactly. The "decion-making" typo is fixed (E3).
+- **Remaining matches elsewhere in `site/`:** they belong to the SME demo and its landing card, which is correct.
+- **Removed content:** no AI-risk register, no `risks[]`, no Art. 15(5) or Part I(2)(f) rows, no `today`.
+- **Banned words (15.2):** the only hits are allowed uses: NFR-8/limits copy, repo URLs, citation titles, the "doesn't file or notify anyone" disclaimer, time-based "passed", and approved E5 copy.
+
+### 3.3 Deadline maths — pass (57/57 clocks, Chromium and WebKit)
+
+Rows G01–G15, G17 and G19–G21 were each checked for UTC due times, local due times in `Europe/Warsaw` and the open/overdue/not-started state (state only where nothing was filed). Each ran with the browser clock fixed at the row's `as_of_utc`.
+- **Covered:** DST (G01, G06, G07, G08, G21), the exact-minute boundary (G04 open, G05 overdue), weekend not extended (G09), +14 days (G10, G20), C7 with the warning (G11), the month-end clamp to 28 Feb (G12, including the local date already being 1 Mar), the leap year to 29 Feb (G13), 31 Mar to 30 Apr (G14), the year end (G15) and no clamp needed (G21).
+- **Skipped:** G16 (the `days_30` alternative rule) and G18 (closed as not reportable), because the demo has no such inputs. Filed states (met/late) aren't modelled in the demo.
+- **Extra check:** an incident notified 31 Oct gives a final report due 30 Nov, labelled "pending legal confirmation".
+- **Cosmetic difference:** WebKit's Intl output reads "Wed, 16 Dec 2026 at 07:00" where Chromium gives "Wed, 16 Dec 2026, 07:00".
+
+### 3.4 Security — pass
+
+- **Escaping:** `<img src=x onerror=alert(1)>`, `"><script>alert(2)</script>`, `<b>v` and `'&amp;<i>` in the text fields, plus link payloads `https://e.com/"><img/src=x/onerror=alert(3)>` and `https://e.com/?q=<svg/onload=alert(4)>`, all render as literal text on steps 3, 4 and 5. No elements were injected and no dialogs or errors appeared.
+- **Links:** http/https only, no whitespace, at most 500 characters, shown as plain text. No user value lands in an attribute.
+- **CSP:** the meta CSP from plan R5 is present. There were zero `securitypolicyviolation` events and no console errors over a full walkthrough.
+- **Network:** only 5 same-origin requests (the page, `site.css`, `data.js?v=20261215`, `stepper.js`, `demo.js?v=20261215`). Nothing went to another origin.
+- **Storage:** `localStorage` and `sessionStorage` are empty, `document.cookie` is empty, and the context has no cookies. A source grep for storage and fetch APIs finds nothing.
+
+### 3.5 Accessibility (WCAG 2.2 AA, 22.4) — pass apart from DQ-03
+
+- **axe:** run on step 1, step 2 (clean, with errors, with the >24h note, sample-filled), step 3, step 4 (open and overdue) and step 5, in light and dark mode, in Chromium and WebKit. No contrast or other WCAG violations.
+  - The only result is a `region` best-practice finding (moderate) on the shared `.demo-banner`. It fires identically on the landing page, the SME demo and the template, so it's existing behaviour, not a regression.
+  - The "incomplete" contrast nodes are the `aria-hidden` shape icons on step 3, which have no text.
+  - Scans taken mid fade-in (the 0.18 s step animation) report spurious contrast failures. The results above were taken after the animation settled.
+- **Keyboard (Chromium):**
+  - step 2 tab order follows the visual order: fill-sample, company, product, version, responder, the 4 links, the radio group, then the date segments;
+  - the radios work with arrow keys, and switching clears C3 and the label;
+  - Space/Enter on Next shows the error summary with focus on it; Tab moves to the first summary link, and Enter focuses the field;
+  - the focus ring is 3px solid;
+  - step changes focus the h2;
+  - "Start over" works.
+- **Colour is never the only signal:** status chips have text and a shape, countdowns say "Due in"/"Overdue by", and errors are text with an "Error:" prefix.
+- **Mobile:**
+  - sample values: no horizontal scroll on any step at 320 or 375px;
+  - the error state on step 2: no horizontal scroll;
+  - the step 3 table turns into cards;
+  - 80-character unbroken values do overflow (DQ-03).
+
+### 3.6 Regression — pass
+
+- `git diff origin/main -- site/assets site/demos/sme-compliance-checklist site/demos/_template` is empty.
+- **Landing page:** the cards render and the internal links return 200.
+- **SME demo:** a full click-through to "Start over" with no JS errors, in Chromium and WebKit.
+- **Template:** loads without errors.
+
+### 3.7 Release checks
+
+- **`pages.yml` secret check by hand:** no matches (exit 1 = clean).
+- **Banner check:** present in all 3 `site/demos/*/index.html` files.
+- **`gh pr checks 4`:** `secrets` pass; `test` **fail** (pip-audit, unrelated; see section 1).
+
+## 4. Defects
+
+### DQ-01 — Medium — A fix/notification time with a 5+ digit year breaks steps 4 and 5 (Chromium)
+- **Steps:** Chromium → step 2 → fill A1–A4 → in "Fix or mitigation available (UTC)" type a day, a month and a year of more than 4 digits (for example `20261`, which Chrome's year segment accepts up to 6 digits) and a time → Next → Next.
+- **Expected:** the C3 "future" rule blocks it with "Enter only a time that has already happened." (22.1.1 C3).
+- **Actual:** the value (for example `202611-12-01T00:00`) gets past validation. `new Date(v + ':00Z')` is Invalid Date, and validation skips Invalid Dates for C3. On step 4, `fmtUTC.format()` throws `RangeError: Invalid time value`: the deadline list is blank, focus stays on Next and the URL keeps `#step-3`. Back recovers.
+- **Notes:** WebKit rejects the input, so the value stays empty. For C2 the same input is caught as "Enter the awareness time to start the drill." (wrong reason, but it blocks).
+- **Suggested fix (for the Engineer):** treat a non-empty but unparseable C3 as an error, and check `input.validity.badInput` (this also covers DQ-02).
+- **Spec:** 22.1.1 C3; plan R4.
+
+### DQ-02 — Low — A partly typed fix/notification time is silently dropped
+- **Steps:** step 2 → in C3 type only `15`, `12`, `2026` (no time), or type continuously "2026" then "0900", which ends up in the year segment → Next → Next.
+- **Expected:** the user is told the time is incomplete (3.3.1 error identification), or at least it isn't ignored silently.
+- **Actual:** the browser reports `value = ''` with `validity.badInput = true`, so the page treats it as empty and step 4 shows the final report as "not started" with no message. C2 has the same root cause but is caught by the required-field error.
+- **Spec:** 22.1.1 C3 (the "invalid" case is unspecified for C3, so this is a gap); WCAG 3.3.1.
+
+### DQ-03 — Low — Long unbroken values cause horizontal scrolling at 320/375px
+- **Steps:** at 320px width, enter an 80-character value with no spaces in Product name, Company name or Who watches the reporting clock → steps 3–5.
+- **Expected:** no horizontal scrolling at 320px (22.4, WCAG 1.4.10).
+- **Actual:** the page scrolls horizontally. `scrollWidth` reaches up to 1250px, coming from the step 3 h2 `#req-title`, `#req-sub`, `#drill-summary` (step 4), the step 5 bullet and the NFR-8 lines. Realistic long values with spaces reflow fine. `overflow-wrap: anywhere` is set on the evidence cell, `.field` and `.stat .n`, but not on these elements.
+- **Spec:** 22.4 "Mobile (320 px reflow)".
+
+### DQ-04 — Low — Step 5 doesn't mention an early warning that is already overdue
+- **Steps:** awareness time 26h ago, vulnerability, no fix → step 5.
+- **Expected:** the summary doesn't suggest the next open clock is the only filing still to do. The product's truth is that overdue reports still need to be filed.
+- **Actual:** the stat and bullet name only the next *open* deadline ("would file the **notification** … by …"). Step 4 correctly shows the early warning as overdue, but step 5 says nothing about it.
+- **Spec:** 22.1 step 5 ("{next deadline}" is ambiguous); PRD 24h early-warning clock. This is a copy decision for the CPO and Designer, not a code bug.
+
+### DQ-05 — Low — "All due dates passed" while the final report is "not started"
+- **Steps:** vulnerability, awareness more than 72h ago, no fix time → step 5.
+- **Expected:** step 5 is consistent with step 4.
+- **Actual:** the stat reads "All due dates passed" and the bullet reads "every deadline in this drill has passed…". Step 4, however, shows the final report as "not started": it has no due date yet and will start once a fix is recorded.
+- **Note:** this is CPO-approved copy (E5/E6), so I'm logging it as Low for a decision, not as a build error.
+- **Spec:** E5, E6; 22.1 step 5.
+
+### Observations (not defects)
+- **First Tab after load lands on "Next"** in headless Chromium, before the skip link. It happens identically on the unchanged SME demo and the template, so it's existing behaviour (or a headless artefact) in shared code. Check manually in desktop Chrome.
+- **Error-summary scroll:** after focus, the summary sits at y = -1px, so the top of its 3px focus outline can be clipped by about 5px. The summary itself is fully visible and isn't covered by the sticky nav.
+- **The >24h note is in the awareness field's `aria-describedby`** (`aware-help aware-echo aware-note`). It isn't a live region, so it isn't announced when it appears, but a screen reader reads it when the field gets focus. That matches "not announced" if the decision was about live announcement.
+- **Link display hardening:** bidi-override and zero-width characters in links aren't stripped, so a displayed link could be visually spoofed. That's harmless here, since the link is never opened.
+
+## 5. Manual checks still outstanding
+
+1. **Firefox desktop** (not runnable here): run plan R6 paths (a)–(j) and check that the `datetime-local` picker yields `YYYY-MM-DDTHH:MM`. Confirm reload clears the form (Firefox restores form state; BD1 should handle it).
+2. **Safari desktop (real):** paths (a), (g) and (h). Tab with "Press Tab to highlight each item" enabled. Check the date picker's behaviour with DQ-01/DQ-02 inputs.
+3. **iOS Safari and Android Chrome (real devices):** the native date pickers on C2/C3, the 320/375px layout, the error summary scrolled into view above the sticky Next, and table-to-cards on step 3.
+4. **VoiceOver (macOS Safari, iOS), short script:**
+   - (1) load, then VO+→ through the header: banner, h1, intro, disclosure read;
+   - (2) Next: "Step 2 of 5: Set up" is announced and the h2 is read;
+   - (3) activate "Fill in sample values": "Sample values filled in. You can change any of them." is read;
+   - (4) clear Product name, press Next: the summary heading and list are read **once**, and the hint "Fix the problems…" is announced;
+   - (5) activate the first summary link: the focus lands on Product name and VO reads "Error: Enter your product name." plus the help;
+   - (6) on step 4, a countdown reads as "Early warning due in … at … UTC", and waiting more than 60 s produces no automatic announcement;
+   - (7) the step 3 status reads "evidence attached" or "not started", without the icon glyph.
+5. **NVDA (Windows, Firefox and Chrome):** the same script in browse and focus modes, plus: the radios are announced as a group "Event type", arrow keys switch them, and the C3 label change is read on focus.
+6. **Visual check of the live Pages deploy after merge,** with a hard refresh to confirm the `?v=20261215` cache-busting (RD2).
+
+## 6. Notes for the CPO
+
+1. **Merge decision:** I recommend fixing DQ-01 before merging, since it's a small validation change. Otherwise accept it explicitly: it needs an unusual typed year in Chromium. DQ-02 can share the same fix.
+2. **CI is red because of `pip-audit` (`filelock` 4.2.4 CVEs)**, not because of this PR. The tests themselves pass. It needs a separate dependency bump on `main`, which is Engineer work. Merging doesn't wait on it, because `pages.yml` runs independently.
+3. **DQ-04 and DQ-05 are copy questions** about approved text. Decide whether step 5 should mention overdue clocks and the not-started final report.
+4. **There's no automated regression test (E2 = no).** The golden-deadline check I ran is a throwaway script, not in the repo, so it won't catch future drift.
+5. **Firefox and all real-device and screen-reader checks are still open** (section 5). Nothing here claims they pass.

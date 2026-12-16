@@ -2,25 +2,41 @@
 // and dates are invented. Requirement citations are real references; their
 // short titles in the product are still pending legal review, so the demo
 // shows the citation only, plus a neutral description written for this demo.
+// AI Act content removed from the demo on 2026-12-15; the product still covers it.
 window.DEMO_DATA = {
-  vendor: 'Northwind Scoring (fictional)',
-  product: 'ScoreKit',
-  version: '3.2',
+  // The four CRA rows in the set-up form (Part B), in form order.
   requirements: [
-    { citation: 'CRA Annex I, Part I(2)(b)', note: 'Secure-by-default configuration', status: 'evidence_attached', review_by: '2027-03-31', evidence: 2 },
-    { citation: 'CRA Annex I, Part I(2)(c)', note: 'Security updates', status: 'evidence_attached', review_by: '2026-10-01', evidence: 1 },
-    { citation: 'CRA Annex I, Part I(2)(d)', note: 'Protection from unauthorised access', status: 'in_progress', evidence: 0 },
-    { citation: 'CRA Annex I, Part I(2)(f)', note: 'Integrity of data and programs', status: 'not_started', evidence: 0 },
-    { citation: 'CRA Annex I, Part II(1)', note: 'Identify and document components (SBOM)', status: 'in_progress', evidence: 1 },
-    { citation: 'AI Act Art. 15(5)', note: 'Resilience against AI-specific attacks', status: 'not_applicable', rationale: 'Sample rationale: covered under the vendor’s separate model-security programme.', evidence: 0 },
+    { id: 'defaults', field: 'ev-defaults', citation: 'CRA Annex I, Part I(2)(b)', note: 'Secure-by-default configuration',
+      labelNote: 'secure-by-default configuration',
+      linkHelp: 'For example, your hardening guide or a document describing default settings. Paste a web address only. We don’t open or check it.',
+      example: 'https://docs.example.com/scorekit/secure-defaults' },
+    { id: 'updates', field: 'ev-updates', citation: 'CRA Annex I, Part I(2)(c)', note: 'Security updates',
+      labelNote: 'security updates',
+      linkHelp: 'For example, your security-update policy or release notes that list security fixes.',
+      example: 'https://example.com/scorekit/security-updates' },
+    { id: 'access', field: 'ev-access', citation: 'CRA Annex I, Part I(2)(d)', note: 'Protection from unauthorised access',
+      labelNote: 'protection from unauthorised access',
+      linkHelp: 'For example, your authentication and access-control documentation.',
+      example: 'https://docs.example.com/scorekit/access-control' },
+    { id: 'sbom', field: 'ev-sbom', citation: 'CRA Annex I, Part II(1)', note: 'Components and SBOM',
+      labelNote: 'components and SBOM',
+      linkHelp: 'For example, your software bill of materials (SBOM) in CycloneDX or SPDX format, or the page where you publish it.',
+      example: 'https://example.com/scorekit-3.2-sbom.json' },
   ],
-  risks: [
-    { name: 'Training-data poisoning', owner: 'ML lead', stage: 'treatment_in_place', last_tested: '2026-09-14', review_by: '2027-03-14', links: ['AI Act Art. 15(5)'] },
-    { name: 'Adversarial examples at scoring time', owner: 'Security lead', stage: 'assessed_planned', planned: 'Add input-range checks and a red-team exercise in Q1.', last_tested: null, links: ['AI Act Art. 15(5)', 'CRA Annex I, Part I(2)(f)'] },
-    { name: 'Model inversion revealing applicant data', owner: 'Privacy lead', stage: 'not_assessed', last_tested: null, links: ['CRA Annex I, Part I(2)(d)'] },
-    { name: 'Model drift lowering accuracy', owner: 'ML lead', stage: 'treatment_in_place', last_tested: '2026-03-02', review_by: '2026-09-02', links: ['AI Act Art. 15(1)'] },
-  ],
-  // The demo pretends "today" is this date when deciding whether evidence is stale,
-  // so the walkthrough looks the same whenever it is opened.
-  today: '2026-11-10',
+  // Used by "Fill in sample values". Links use the reserved example.com domain.
+  // Three of four links, so step 3 shows both statuses.
+  sample: {
+    company: 'Northwind Scoring (fictional)',
+    product: 'ScoreKit',
+    version: '3.2',
+    responder: 'Security lead',
+    links: {
+      defaults: 'https://docs.example.com/scorekit/secure-defaults',
+      updates: 'https://example.com/scorekit/security-updates',
+      access: 'https://docs.example.com/scorekit/access-control',
+      sbom: '',
+    },
+    awareHoursAgo: 3,
+    etype: 'vuln',
+  },
 };

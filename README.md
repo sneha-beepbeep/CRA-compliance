@@ -1,8 +1,8 @@
 # CRA Compliance Tracker
 
-A web dashboard to assess cybersecurity compliance status for software vendors who build complex decion-making AI systems for use by EU markets. It tracks the vendor's work on the security requirements of the EU Cyber Resilience Act (CRA), records how the vendor handles AI-specific risks, and counts down the CRA Art. 14 reporting deadlines for exploited vulnerabilities and severe incidents.
+A web dashboard to assess cybersecurity compliance status for software vendors who build complex decision-making AI systems for use by EU markets. It tracks the vendor's work on the security requirements of the EU Cyber Resilience Act (CRA), records how the vendor handles AI-specific risks, and counts down the CRA Art. 14 reporting deadlines for exploited vulnerabilities and severe incidents.
 
-**[Try the click-through demo →](https://sneha-beepbeep.github.io/CRA-compliance/demos/cra-compliance/)** A six-step walkthrough with a fictional vendor and sample data. Not legal advice.
+**[Try the click-through demo →](https://sneha-beepbeep.github.io/CRA-compliance/demos/cra-compliance/)** A five-step walkthrough of the CRA part of the product: set up a product and run a reporting drill, with sample values or your own. Not legal advice.
 
 **Status: pilot, drills only.** The vendor workspace is built. The system accepts **simulated ("drill") events only** and refuses real incident data. The customer-facing view, exports and several other features are still to come (see [What's coming](#whats-coming)).
 

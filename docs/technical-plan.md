@@ -288,3 +288,215 @@ Inputs read: `docs/design-spec.md`, `docs/prd.md`, the `CLAUDE.md` decision log,
 - Manually in staging, a drill run on the EU DST date confirms correct local and UTC deadlines.
 - `python build_db.py` rebuilds `regtech_cyber.db` with unchanged counts (8 / 9 / 17).
 - `/test` (QA) checks the result against the PRD and design spec. The external pentest is a gate before real data is loaded.
+
+---
+
+# Demo page reshape plan (2026-12-15), draft 1
+
+**Implements:** `docs/design-spec.md` section 22 (approved by the CPO on 2026-12-15 with the Designer's recommendations for DD1–DD13). **Scope:** the static demo site only (`site/`), plus one line in the root `README.md`. The Django tracker, `site/demos/sme-compliance-checklist/` and `site/demos/_template/` are not touched. **Status:** awaiting CPO approval. No code has been written.
+
+## R1. Summary
+
+- Rebuild the CRA demo as 5 steps around one set-up form. The page logic stays in a single file and keeps today's `esc()` + template pattern. The deadline rules are copied **byte for byte** from today's page.
+- **No change to the shared `site/assets/js/stepper.js` or `site/assets/css/site.css`.** The stepper's existing `canLeave` hook can already do everything the error summary needs (R3). All new styles go in the page's own `<style>` block. Because of this, the other two demos can't be affected by construction.
+- Two small additions that section 22 doesn't list, both for CPO decision: a page-only Content Security Policy (E1, which means moving the inline script into its own file) and one automated browser test that checks the demo's deadlines against the tracker's golden file (E2).
+
+## R2. File-by-file change list
+
+| File | Change | Implements |
+|---|---|---|
+| `site/demos/cra-compliance/index.html` | `<title>`, meta description, `<h1>`, header intro, footer: new strings exactly as in 22.2.1. Add the disclosure `<p>` under the header intro (22.5). | 22.2.1, 22.5, DD1, DD3, DD4 |
+| same | **Step 1** rewritten: "What this demo does" + `.callout` with the `<ol>` "Have this ready" list. | 22.1 step 1 |
+| same | **Step 2 (new)** "Set up your product": intro text, "Fill in sample values" `<button type="button" class="btn">`, a separate `aria-live="polite"` status `<p>`, an (empty, hidden) error-summary container, and `<form id="setup" novalidate>` with three `<fieldset>`s. Part A (A1–A4) and Part C (C1–C3) are static HTML. Part B (B1–B4) is built from `data.js` at load (constant strings only), so the citations live in one place. C1/C2/C3 reuse today's drill markup and `syncType()`. The new C2 echo line ("That is {local} in your time zone ({tz}).") updates on `input`. | 22.1 step 2, 22.1.1, 22.4, DD5–DD8 |
+| same | **Old step 3 (AI-risk register) deleted**: the section, `#risk-list`, the `STAGE` map and its render code. **Old step 4** removed as a step; its inputs move into Part C. | 22.2.1, 22.2.3, DD2 |
+| same | **Step 3** "Requirement status for {product} {version}": subheading, the count sentence + breakdown, a table of 4 rows. Status is `◆ evidence attached` when a link was entered, otherwise `○ not started`. Neutral `.tag`, icon `aria-hidden`. The evidence column shows the link as **escaped plain text** with the scheme removed, `overflow-wrap:anywhere`. Plus the 0-of-4 and 4-of-4 copy variants, the legend sentence about the other three statuses, and the NFR-8 line (with company, or the "you" variant). Today's `isStale`/`today` logic goes. | 22.1 step 3, DD9, DD10, DD11, F3, F4 |
+| same | **Step 4** "Your reporting deadlines (drill)": today's `renderDeadlines` and `addOneMonth` **unchanged**. Changes: the summary line adds "Responder: {responder}"; `countdown()` returns `warn` for every open clock and `bad` for overdue (no `ok`, so no green); the notification clock gets "Calendar hours. Weekends and holidays are not excluded."; each countdown gets an accessible name via a visually hidden sentence (the visible tag is `aria-hidden`, and the list is not a live region, so the 30-second redraws aren't announced). **The redraw timer's visibility check changes from `#step-5` to `#step-4`.** If that were missed, the timer would stop silently. | 22.1 step 4, 22.4 countdowns, DD11, D10 (clamp kept, labelled pending legal confirmation) |
+| same | **Step 5** "What this means for you": 3 stats (`{n}/4`; next deadline + countdown; responder), 3 bullets, the disclosure `.callout` (the 22.5 line first), the limits callout (today's 5 items word for word + the CRA-scope item), and the new README sentence. | 22.1 step 5, 22.2.1, 22.5 |
+| same | Page `<style>` additions: `.visually-hidden`, `.field.has-error` (2px `--bad` left border), the `.field-error` text, the error-summary list, and `overflow-wrap:anywhere` on the evidence cell. | 22.4 |
+| `site/demos/cra-compliance/data.js` | Replaced: header comment kept + the "AI Act content removed…" line. `requirements[]` becomes 4 rows `{ id, field, citation, note, labelNote, linkHelp, example }`. New `sample` object (R4). `vendor`/`product`/`version` (top level), `risks[]`, the AI Act row, the Part I(2)(f) row and `today` are removed. | 22.2.2, DD8 |
+| `site/demos/cra-compliance/demo.js` (**new, only if E1 = yes**) | The page script, moved out of `index.html` unchanged, so that a CSP without `'unsafe-inline'` for scripts is possible. | E1 (deviation RD1) |
+| `site/index.html` | CRA card: `<h2>` "CRA Security Tracker"; tags `EU CRA` · `CRA Art. 14` · `Pilot`; new description. The `warn` class on the "Pilot" tag is kept as today (it's a label, not a status). | 22.2.4, DD1, DD13 |
+| `site/README.md` | Line 14 → `demos/cra-compliance/       CRA Security Tracker walkthrough (CRA-only demo)`. | 22.2.5, DD13 |
+| `README.md` (root) | Line 5: the new five-step sentence from 22.2.5. Line 3: the typo "decion-making" → "decision-making" **only if E3 = yes**. The rest is unchanged. | 22.2.5, DD13, E3 |
+| `tests/site/test_cra_demo.py` (**new, only if E2 = yes**) | One Playwright file, no database (R6). | E2 (deviation RD3) |
+| `site/assets/js/stepper.js`, `site/assets/css/site.css` | **No change.** | R3 |
+
+Cache-busting: the `<script src>` tags for `data.js` (and `demo.js`) get `?v=20261215`. GitHub Pages serves files with `max-age=600`. Without the query string, a returning browser could pair the new `index.html` with the old cached `data.js`, which has no `sample` object, and the page would break for up to 10 minutes after the deploy. This is invisible to users (deviation RD2, implementation detail).
+
+## R3. Stepper and validation (no `stepper.js` change)
+
+How the stepper works today: on Next it calls `canLeave[current]`. `true` advances. A string goes into the stepper's own `role="alert"` hint, and focus stays where it was. Nothing runs after the guard returns. So the page's step-2 guard can do all of 22.4 itself:
+
+1. Read and trim every field. Run the A, B and C rules (22.1.1) and collect the errors in form order.
+2. **No errors:** clear the summary and every inline error (`aria-invalid` removed, error `<p>` removed, `aria-describedby` restored). Write the trimmed values to `state`. Return `true`. The stepper then focuses the step-3 `h2`, as it does today.
+3. **Errors:** render the summary ("There is 1 problem…" / "There are {n} problems…", one link per error with the same text as the inline error). Mark the fields (`aria-invalid="true"`, inline `<p id="{field}-error"><span class="visually-hidden">Error: </span>…</p>` inserted between the help text and the input, id added to `aria-describedby`). Then `summary.focus()` and `scrollIntoView`. Return the string "Fix the problems listed at the top of the form." The stepper puts that in its alert hint and doesn't move focus, so focus stays on the summary. The summary has **no** `role="alert"`, so it isn't announced twice (22.4).
+4. Summary links: a `click` handler calls `preventDefault()` and then `field.focus()` (the hash jump isn't reliable for `datetime-local`).
+5. Typed values are never cleared on error (3.3.7). Nothing validates as the user types.
+
+**Deep-link guard.** At load, the stepper calls `canLeave[2]` to decide how far a `#step-n` link may go. The guard must not render errors or steal focus then. A page flag `armed` is set to `true` only after `Stepper.init()` returns. Before that, the guard only validates and returns, with no side effects. Result: `#step-3`/`#step-4`/`#step-5` with an empty form land on step 2 with a clean form (22.3).
+
+**Other stepper behaviour reused as is:** Back keeps the values (the form is never reset). "Start over" calls `show(0)`, which doesn't touch the form, so the values are kept (22.3). `onEnter[3]`, `onEnter[4]` and `onEnter[5]` re-render from `state` every time. `onEnter[5]` calls `renderDeadlines` if `state.deadlines` is missing (today's pattern).
+
+**"Fill in sample values":** writes every field from `DEMO_DATA.sample`. The awareness time is computed as now − 3h, rounded to the minute (today's `threeHoursAgo`). The radio is set by `.checked` and then `syncType()` is called directly, because a programmatic change doesn't fire `change`. The fix time is cleared, any errors are cleared, the echo line is updated, and the live region says "Sample values filled in. You can change any of them." Focus stays on the button.
+
+**Why the other demos are unaffected:** `stepper.js` and `site.css` aren't edited. `git diff origin/main -- site/assets site/demos/sme-compliance-checklist site/demos/_template` must be empty before the PR is opened, and QA rechecks that both pages still work (R6).
+
+## R4. Data model
+
+```js
+window.DEMO_DATA = {
+  requirements: [   // 4 rows, in form order (22.1.1 B1–B4)
+    { id: 'defaults', field: 'ev-defaults', citation: 'CRA Annex I, Part I(2)(b)', note: 'Secure-by-default configuration',
+      labelNote: 'secure-by-default configuration', linkHelp: '…exact 22.1.1 help…', example: 'https://docs.example.com/scorekit/secure-defaults' },
+    // updates: Part I(2)(c) · access: Part I(2)(d) · sbom: Part II(1) "Components and SBOM"
+  ],
+  sample: {
+    company: 'Northwind Scoring (fictional)', product: 'ScoreKit', version: '3.2', responder: 'Security lead',
+    links: { defaults: 'https://docs.example.com/scorekit/secure-defaults',
+             updates:  'https://example.com/scorekit/security-updates',
+             access:   'https://docs.example.com/scorekit/access-control',
+             sbom: '' },            // 3 of 4, so step 3 shows both statuses (matches the 22.1 mock-up)
+    awareHoursAgo: 3, etype: 'vuln',
+  },
+};
+```
+
+- The sample links use the reserved `example.com` domain, so they can never point to a real document.
+- **Deadline maths:** the block from `// ---- Deadline rules (mirror apps/art14/deadlines.py) ----` to the end of the list-building code in `renderDeadlines` (`H`, `addOneMonth`, the 24h / 72h / +14 days / +1 calendar month clamped rules) is moved verbatim. The parsing helpers `toInput`/`fromInput` (input read as UTC) are also unchanged. Only the colour classes in `countdown()`, the summary line, the extra notification copy and the timer's step id change. The PR diff for those lines will show as a move with no edits, and the reviewer checks that.
+- **Validation changes, all required by 22.1.1:** the awareness "future" check gets a 1-minute allowance (today it's strict); the fix-time "future" error text changes to "Enter only a time that has already happened."; the incident "filed before awareness" check stays blocking; a vulnerability fix before awareness stays allowed, with the C7 warning on step 4. The fix-time "future" check stays strict, because 22.1.1 doesn't give it an allowance.
+
+## R5. Escaping and safety
+
+- **The only output sinks are `textContent`, or `innerHTML` built from templates where every interpolated user value goes through the existing `esc()`** (escapes `& < > " '`). The rule for review: no user value is put in a template without `esc()`, and **no user value is ever placed in an attribute** (`href`, `src`, `style`, `on*`, `aria-label`). Accessible countdown names are built only from constants and `Intl` output.
+- **Links (DD10, C5):** a link is checked with `new URL()` in a `try` block: the scheme must be `https:`/`http:`, there must be no whitespace (`/\s/`), and it must be at most 500 characters. That rules out `javascript:`, `data:` and similar. It is **shown as escaped text with no `<a>`**. The display string is the user's own trimmed input with a leading `https://`/`http://` removed, not `URL.href` (which would re-encode it and could look different from what was typed). The page never fetches, pre-fetches or opens it. `type="url"` doesn't fetch anything.
+- **Length caps** (80/80/20/80/500) are enforced by validation, not `maxlength`, so pasted over-long text gets the specified error instead of being cut off silently.
+- **No storage:** no `localStorage`, `sessionStorage`, cookies or `IndexedDB`. The form has `autocomplete="off"` on the link fields (as specified). A reload clears everything (DD12).
+- **CSP:** the site doesn't set one today, and GitHub Pages can't send response headers, so only a `<meta http-equiv="Content-Security-Policy">` is possible. **Proposal (E1), for this page only:**
+  `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'`
+  - `connect-src 'none'` turns "no network calls" into something the browser enforces.
+  - `script-src 'self'` means an injection that got past `esc()` still couldn't run.
+  - This needs the inline `<script>` moved into `demo.js` (a hash would break on every edit).
+  - `'unsafe-inline'` for styles stays, because of the page's `<style>` block and a few `style=` attributes.
+  - `frame-ancestors` can't be set in a meta tag, so clickjacking protection isn't possible on Pages. There's nothing to click-jack (no actions).
+  - It isn't site-wide, because the SME demo and the template use inline scripts and would break.
+
+## R6. Testing and verification
+
+**Manual walkthrough (the Engineer before the PR, then QA):**
+- Local preview: `python3 -m http.server -d site 8080`.
+- Paths:
+  - (a) "Fill in sample values" → Next ×4: 3 of 4, SBOM not started, vulnerability clocks;
+  - (b) own values, 0 links → the "No evidence links entered…" copy;
+  - (c) 4 links → the 4-of-4 caveat;
+  - (d) severe incident + notification filed → one-month clamp text;
+  - (e) vulnerability fix before awareness → C7 warning;
+  - (f) awareness > 24h ago → the advisory note, the early warning shown overdue (red), nothing blocked;
+  - (g) every error: empty required fields, over-length values, `ftp://x`, `javascript:alert(1)`, `https://exa mple.com`, a 501-character URL, a future awareness time, incident filed before awareness → summary count, order, focus, inline errors, values kept;
+  - (h) Back / Start over keep values, reload clears them;
+  - (i) deep links `#step-3`…`#step-5` on a fresh load → step 2, no errors shown;
+  - (j) escaping: `<img src=x onerror=alert(1)>` and `"><script>alert(1)</script>` in every text field → shown as literal text everywhere (steps 3, 4, 5).
+- Browsers: current Chrome, Firefox and Safari (desktop), and iOS Safari and Android Chrome (`datetime-local` pickers).
+
+**Accessibility:**
+- Keyboard only: tab order, radios with the arrow keys, the sample button, summary links focus their fields, the focus ring is visible.
+- VoiceOver (macOS/iOS) and NVDA (Windows):
+  - the summary is read once on focus;
+  - the stepper hint is announced;
+  - "Error:" is read before each inline error;
+  - the countdown name is read, and the 30-second redraws aren't announced;
+  - the sample-fill announcement is read.
+- axe-core with no serious or critical issues on each step.
+
+**Mobile width:** 320 px (Chrome device mode and a real phone). No horizontal scrolling. Long URLs and labels wrap. The table turns into cards. The sticky Next button doesn't cover the focused summary.
+
+**Other demos not affected:**
+- The `git diff` check in R3 is empty.
+- Manual click-through of `/demos/sme-compliance-checklist/` and the landing page (cards, links).
+- The `pages.yml` banner check, run locally: `for f in $(find site/demos -name index.html); do grep -q 'Demo with sample data, not legal advice.' "$f" || echo "MISSING $f"; done`.
+
+**Copy checks (22.2.2):**
+- `grep -n "AI Act\|Art. 15" site/demos/cra-compliance/` only finds the disclosure (×2) and the README sentence.
+- `grep -niE "localStorage|sessionStorage|document.cookie|fetch\(|XMLHttpRequest|sendBeacon" site/demos/cra-compliance/` finds nothing.
+
+**Lightweight automated check (E2):** `tests/site/test_cra_demo.py`, using the Playwright + `axe-playwright-python` already in the `browser` dependency group. It serves `site/` with a thread-based `http.server` fixture, needs **no database**, and runs in the existing `ci.yml` job on the PR.
+1. **Golden deadlines:** for each row of `tests/golden/deadlines.csv` with `month_rule = calendar_clamp_utc` and `closed_not_reportable = no`:
+   - fix the browser clock with `page.clock` at `max(as_of_utc, inputs)`;
+   - fill the form (vulnerability: awareness + fix; incident: awareness + notification filed);
+   - press Next to step 4;
+   - assert the three UTC due times shown equal `early_warning_due_utc`, `notification_due_utc` and `final_report_due_utc` (or "not started").
+
+   This covers the clamp (G12–G15, G21), leap years (G13), +14 days (G10, G20), C7 (G11) and the DST cases, using the same file that pins the Python engine. So the demo is checked against the product, which is stronger than "same as today". Today's page passes these by construction, because the maths is unchanged. G16 (`days_30`) and G18 (closed) are skipped, because the demo has no such inputs.
+2. **Validation:** an empty form gives a summary with 3 errors and focus on the summary; a bad URL gives the link error; a script string shows as literal text.
+3. **axe** on steps 1–5 and on the SME demo's first step (as a check that it isn't affected).
+
+Estimated at around 120 lines. It doesn't replace QA's `/test` pass.
+
+## R7. Branch, commits, PR and publishing
+
+- Today's branch `demo-sme-checklist` has already been merged (PR #3, `b5355fd` on `origin/main`). **Local `main` is stale** (`bcc3f63`), so the new branch is cut from `origin/main` after a fetch: `git fetch origin && git switch -c demo-cra-reshape origin/main`.
+- The working tree already has uncommitted edits to `CLAUDE.md` and `docs/design-spec.md` (section 22). `demo-sme-checklist` has the same content as `origin/main`, so these carry over cleanly when switching. **No git command that changes state has been run at `/plan`.**
+- Commits (each one leaves the site working):
+  1. `docs: add design spec section 22 and demo reshape plan` (`docs/design-spec.md`, `docs/technical-plan.md`; `CLAUDE.md` only if the orchestrator wants the status update in the same PR);
+  2. `site: reshape CRA demo to a CRA-only set-up form` (`data.js`, `index.html`, `demo.js` if E1);
+  3. `site: rename CRA landing card; update demo lines in READMEs` (`site/index.html`, `site/README.md`, `README.md`);
+  4. `tests: golden-deadline and a11y check for the CRA demo` (if E2).
+- Push the branch (normal push, never `--force`) and open a PR to `main`. `ci.yml` runs on the PR, so the E2 test runs there. `pages.yml` does **not** run on PRs, which means its banner and secret checks only run after merging, so they're run by hand before the PR (R6).
+- **Publishing: merging the PR is the release.** `pages.yml` deploys on every push to `main` that touches `site/**`. There's no staging or preview environment for Pages. The live demo changes within minutes of the merge (plus up to 10 minutes of CDN cache). Consequences:
+  - the CPO should merge when the change can go live (for example, not during a scheduled sales call that uses the old Northwind walkthrough);
+  - **rollback** = revert the merge commit on `main`, which redeploys the previous site automatically (around 2 minutes for the workflow, then the cache).
+- The root `README.md` change isn't in `site/`, but the same PR changes `site/`, so a single deploy covers it.
+
+## R8. Deviations from section 22
+
+| # | Deviation | Reason |
+|---|---|---|
+| RD1 | (If E1) The page script moves to a new `site/demos/cra-compliance/demo.js`, and a page-only meta CSP is added. Section 22 lists only `index.html` and `data.js`. | Makes "no network calls" something the browser enforces, and limits the damage if an escape is missed, now that the page shows user input. |
+| RD2 | `?v=20261215` on the demo's script URLs. | Prevents a new-HTML/old-JS mix from Pages' 10-minute cache right after the deploy (R2). |
+| RD3 | (If E2) A new test file under `tests/site/`. | Pins the demo's deadline maths to the product's golden file. |
+| RD4 | (If E3) Fix the "decion-making" typo on root `README.md` line 3. 22.2.5 says the rest of the README "is not changed". | It's a one-word fix in a file already being edited. |
+| RD5 | Step 3 subheading when the company is empty: show only "Responder: {responder}". The mock-up shows only the case with a company. | Fills a gap in the spec. The NFR-8 line already has its own "you" variant. |
+
+**Clarifications that need a CPO answer (spec ambiguous as written):**
+- **The >24h awareness note (22.1.1 C2):** the spec says it is shown inline and does not block, and that validation happens only on Next. But a successful Next moves on to step 3, so a note shown at that point would never be seen. → **E4**.
+- **Copy against 15.2 (which section 22 says applies):**
+  - the step 5 stat "All passed" uses a banned word, and reads like "all checks passed" → **E5**;
+  - the step 5 bullet "{responder} would file the {deadline} yourself…" mixes the third and second person → **E6**.
+- **Not changed, by design:**
+  - the countdown text format stays as today ("Due in 1 d 3 h 05 min"). 22.1 says the deadline logic is unchanged and doesn't ask for the 10.4 format. Only the accessible name follows the 10.4 wording.
+  - The 10.3 extras (▲ icons, "OPEN"/"OVERDUE" words, DRILL hatching) are not added. 22.1 specifies only the colour mapping, and the visible "Due in…" / "Overdue by…" words already carry the meaning without colour.
+
+## R9. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Merging publishes immediately; there's no preview environment. | Local preview + QA on the branch; the CPO picks the merge time; rollback is a revert (R7). |
+| The deadline maths drifts while the code is moved. | Verbatim move checked in review; golden test (E2). |
+| The redraw timer still checks `#step-5` → the countdowns freeze on step 4. | Called out in R2; QA path (a) waits 30 s on step 4. |
+| A deep-link guard with side effects steals focus on load. | `armed` flag (R3); QA path (i). |
+| Pressing Enter in the form reloads the page and loses the values. | The form has `novalidate` and a `submit` handler that calls `preventDefault()`. With CSP `form-action 'none'` (E1), submission is blocked anyway. |
+| `datetime-local` looks different across browsers (Safari desktop, iOS). | The input is read as UTC as today; the echo line shows the local equivalent; QA on iOS and Android. |
+| "Evidence attached" read as verified (F3); CRA-only read as "the AI Act isn't covered" (F1). | Copy and disclosure exactly as in section 22; neutral chips. |
+| Users paste confidential links during screen-shared calls (F7). | Nothing is stored or sent (CSP-enforced if E1); "Made-up values work just as well"; sample button. |
+
+## R10. Decisions for the CPO
+
+| # | Decision | Recommendation |
+|---|---|---|
+| E1 | Add the page-only CSP and move the page script into `demo.js` (RD1)? | **Yes.** About 20 minutes of work, no visible change, and it turns two of section 22's promises (no network calls, user text is inert) into browser-enforced rules. |
+| E2 | Add the Playwright test `tests/site/test_cra_demo.py` (golden deadlines + validation + axe), run by the existing CI on the PR (RD3)? | **Yes.** It's the only way to show the demo's clocks match the product's engine, and it needs no database. |
+| E3 | Fix "decion-making" → "decision-making" on root `README.md` line 3 in the same commit as DD13 (RD4)? | **Yes.** One word, no risk. Otherwise it stays in the public README. |
+| E4 | When is the ">24h ago" note shown? (a) live, on `input`/`change` of the awareness field, next to the echo line (it's advisory, not validation); (b) on Next, which then stays on step 2 once to show it (it would effectively block once). | **(a).** It informs without blocking, and step 4 shows the early warning as overdue anyway. |
+| E5 | Step 5 stat when every deadline has passed: replace "All passed" (15.2 conflict) with **"All due dates passed"**? | **Yes**, "All due dates passed". |
+| E6 | Step 5 reporting bullet: "In a real event, {responder} would file the {next deadline} through the CRA single reporting platform by {UTC} UTC…" (drop "yourself")? The rest is unchanged. If every deadline has passed, keep today's sentence: "every deadline in this drill has passed. In a real event, overdue reports still need to be filed and recorded." | **Yes** to both. |
+| E7 | Branch name `demo-cra-reshape` from `origin/main`, one PR, merged by the CPO when the change may go live. | **Yes.** |
+
+## R11. Effort
+
+About **1.5 engineer-days** for one engineer:
+- `index.html` + `data.js` (+ `demo.js`/CSP): about 5h;
+- landing card + READMEs: about 0.5h;
+- E2 test: about 2.5h;
+- manual walkthrough, keyboard, screen-reader and mobile checks: about 2h;
+- PR and review fixes: about 1h.
+
+Without E2: about 1.1 engineer-days. QA's `/test` pass isn't included.
